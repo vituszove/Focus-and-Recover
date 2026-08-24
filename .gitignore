@@ -1,0 +1,23 @@
+# Chrome extension packaging artifacts.
+# *.pem is the private key Chrome generates when you use "Pack extension" —
+# treat it like any other private key, never commit it.
+*.pem
+*.crx
+
+# Secrets / local config — nothing in this project should ever need one
+# committed, but this covers it if a local test script adds one later.
+.env
+.env.*
+*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# In case npm tooling is ever added later — harmless to ignore now.
+node_modules/
+npm-debug.log*

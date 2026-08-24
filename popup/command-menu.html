@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Command Menu</title>
+  <link rel="stylesheet" href="command-menu.css">
+</head>
+<body>
+  <div class="command-menu">
+    <input
+      id="command-input"
+      class="command-input"
+      type="text"
+      placeholder="Type a command…"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    <ul id="command-list" class="command-list">
+      <li class="command-empty">Loading…</li>
+    </ul>
+    <div id="status-line" class="status-line">connecting to service worker…</div>
+  </div>
+  <script type="module" src="command-menu.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Reader</title>
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <div class="reader-toolbar">
+    <div class="reader-controls">
+      <button id="font-decrease" title="Smaller text">A−</button>
+      <button id="font-increase" title="Larger text">A+</button>
+      <button id="theme-toggle" title="Toggle contrast">◐</button>
+      <button id="summarize-btn" class="summarize-btn" hidden>✨ Summarize with AI</button>
+    </div>
+    <a id="original-link" class="original-link" target="_blank" rel="noopener">View original page</a>
+  </div>
+  <main id="reader-content" class="reader-content">
+    <p class="reader-status">Loading…</p>
+  </main>
+
+  <div id="ai-panel" class="ai-panel" hidden>
+    <div class="ai-panel-inner">
+
+      <div id="ai-state-disclosure" class="ai-state" hidden>
+        <h2>Send this article to an AI provider?</h2>
+        <dl class="ai-disclosure-facts">
+          <dt>Provider</dt>
+          <dd id="ai-provider-name"></dd>
+          <dt>Word count</dt>
+          <dd id="ai-word-count"></dd>
+        </dl>
+        <p class="ai-preview-label">Preview of the text that will be sent:</p>
+        <p id="ai-preview" class="ai-preview"></p>
+        <p class="ai-warning">This text will leave your device and be sent to the provider named above.</p>
+        <div class="ai-actions">
+          <button id="ai-cancel-btn" class="ai-btn-secondary">Cancel</button>
+          <button id="ai-send-btn" class="ai-btn-primary">Send</button>
+        </div>
+      </div>
+
+      <div id="ai-state-processing" class="ai-state" hidden>
+        <p class="ai-processing-label">Processing…</p>
+      </div>
+
+      <div id="ai-state-result" class="ai-state" hidden>
+        <p id="ai-result-text"></p>
+        <div class="ai-actions">
+          <button id="ai-close-btn" class="ai-btn-secondary">Close</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script type="module" src="reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Focus and Recover",
+  "version": "0.1.0",
+  "description": "A privacy-first browser workbench: command menu, storage, tab snapshots, and reader view.",
+  "action": {
+    "default_popup": "popup/command-menu.html"
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "permissions": ["tabs", "activeTab", "scripting"],
+  "host_permissions": ["https://api.anthropic.com/*"],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "Open the command menu"
+    }
+  }
+}

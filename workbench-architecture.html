@@ -1,0 +1,1061 @@
+<title>Focus and Recover Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#f2f3f0;
+  --bg-raised:#fbfbf9;
+  --ink:#1b201d;
+  --ink-dim:#5a6058;
+  --line:#d7d9d2;
+  --line-strong:#b9bcb2;
+
+  --l1:#3b4a54;   /* deterministic core: slate */
+  --l1-soft:#e4e8ea;
+  --l2:#1f7a68;   /* tools: teal */
+  --l2-soft:#dcede8;
+  --l3:#a86420;   /* agent (deferred): amber */
+  --l3-soft:#f2e5d2;
+  --danger:#96412c;
+  --danger-soft:#f1ddd6;
+
+  --radius:10px;
+  --font-display:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+}
+
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141715;
+    --bg-raised:#1b1f1c;
+    --ink:#e7e9e4;
+    --ink-dim:#a3aa9f;
+    --line:#333831;
+    --line-strong:#454b41;
+
+    --l1:#8fa3ae;
+    --l1-soft:#232b2e;
+    --l2:#5fbba3;
+    --l2-soft:#1a2b26;
+    --l3:#d99a4e;
+    --l3-soft:#2e2416;
+    --danger:#d9836a;
+    --danger-soft:#2e1e19;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141715;
+  --bg-raised:#1b1f1c;
+  --ink:#e7e9e4;
+  --ink-dim:#a3aa9f;
+  --line:#333831;
+  --line-strong:#454b41;
+
+  --l1:#8fa3ae;
+  --l1-soft:#232b2e;
+  --l2:#5fbba3;
+  --l2-soft:#1a2b26;
+  --l3:#d99a4e;
+  --l3-soft:#2e2416;
+  --danger:#d9836a;
+  --danger-soft:#2e1e19;
+}
+
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-display);
+  font-size:16px;
+  line-height:1.6;
+}
+h1,h2,h3,h4{
+  font-family:var(--font-display);
+  font-weight:600;
+  text-wrap:balance;
+  color:var(--ink);
+  letter-spacing:-0.01em;
+}
+a{color:var(--l2);}
+code, .mono{font-family:var(--font-mono);}
+
+.shell{
+  display:flex;
+  max-width:1320px;
+  margin:0 auto;
+  align-items:flex-start;
+}
+
+/* ---------- Sidebar / TOC ---------- */
+.toc{
+  position:sticky;
+  top:0;
+  height:100vh;
+  width:250px;
+  flex:0 0 250px;
+  overflow-y:auto;
+  padding:2.2rem 1.2rem 2rem 1.6rem;
+  border-right:1px solid var(--line);
+}
+.toc-brand{
+  font-size:0.72rem;
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+  color:var(--ink-dim);
+  margin-bottom:1.4rem;
+}
+.toc-brand strong{display:block;font-size:0.95rem;color:var(--ink);letter-spacing:0;text-transform:none;font-weight:600;margin-top:.15rem;}
+.toc ol{list-style:none;margin:0;padding:0;counter-reset:toc;}
+.toc li{counter-increment:toc;margin-bottom:.15rem;}
+.toc a{
+  display:flex;
+  gap:.55rem;
+  text-decoration:none;
+  color:var(--ink-dim);
+  font-size:0.83rem;
+  padding:.32rem .4rem;
+  border-radius:6px;
+  line-height:1.35;
+}
+.toc a:hover{background:var(--bg-raised);color:var(--ink);}
+.toc a::before{
+  content:counter(toc, decimal-leading-zero);
+  font-family:var(--font-mono);
+  font-size:0.72rem;
+  color:var(--line-strong);
+  flex:0 0 auto;
+  padding-top:.05rem;
+}
+.legend{margin-top:1.6rem;padding-top:1.2rem;border-top:1px solid var(--line);}
+.legend-item{display:flex;align-items:center;gap:.5rem;font-size:0.76rem;color:var(--ink-dim);margin-bottom:.4rem;}
+.legend-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
+
+/* ---------- Version switch ---------- */
+.version-switch{
+  display:flex;
+  gap:.3rem;
+  padding:.3rem;
+  margin-bottom:1.4rem;
+  background:var(--bg-raised);
+  border:1px solid var(--line);
+  border-radius:99px;
+}
+.version-btn{
+  flex:1 1 auto;
+  font-family:var(--font-mono);
+  font-size:0.68rem;
+  text-transform:uppercase;
+  letter-spacing:.03em;
+  padding:.45rem .5rem;
+  border:none;
+  border-radius:99px;
+  background:transparent;
+  color:var(--ink-dim);
+  cursor:pointer;
+  text-align:center;
+  line-height:1.3;
+}
+.version-btn.active{
+  background:var(--l2);
+  color:#fbfbf9;
+}
+.version-btn:not(.active):hover{
+  background:var(--l2-soft);
+  color:var(--l2);
+}
+
+/* ---------- Main ---------- */
+main{flex:1 1 auto;min-width:0;padding:2.6rem 3rem 6rem;}
+
+.masthead{margin-bottom:3rem;max-width:760px;}
+.eyebrow{
+  font-family:var(--font-mono);
+  font-size:0.75rem;
+  text-transform:uppercase;
+  letter-spacing:0.1em;
+  color:var(--l2);
+  margin-bottom:.8rem;
+}
+.masthead h1{font-size:2.3rem;margin:0 0 .8rem;}
+.masthead p{color:var(--ink-dim);font-size:1.05rem;max-width:62ch;}
+.principle-box{
+  margin-top:1.6rem;
+  background:var(--bg-raised);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:1.1rem 1.4rem;
+  font-size:0.95rem;
+  color:var(--ink-dim);
+}
+.principle-box b{color:var(--ink);}
+
+section{
+  margin-bottom:3.4rem;
+  padding-top:1rem;
+  scroll-margin-top:1.5rem;
+}
+section > h2{
+  font-size:1.5rem;
+  display:flex;
+  align-items:baseline;
+  gap:.6rem;
+  margin-bottom:.3rem;
+}
+.section-num{font-family:var(--font-mono);font-size:0.85rem;color:var(--line-strong);}
+.section-intro{color:var(--ink-dim);max-width:70ch;margin:0 0 1.4rem;font-size:0.97rem;}
+
+.layer-tag{
+  display:inline-flex;
+  align-items:center;
+  gap:.4rem;
+  font-family:var(--font-mono);
+  font-size:0.7rem;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+  padding:.2rem .55rem;
+  border-radius:99px;
+  margin-right:.4rem;
+}
+.tag-l1{background:var(--l1-soft);color:var(--l1);}
+.tag-l2{background:var(--l2-soft);color:var(--l2);}
+.tag-l3{background:var(--l3-soft);color:var(--l3);}
+.tag-app{background:var(--bg-raised);color:var(--ink-dim);border:1px solid var(--line);}
+
+/* status badges (v0.2) */
+.status-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  font-family:var(--font-mono);
+  font-size:0.7rem;
+  text-transform:uppercase;
+  letter-spacing:0.04em;
+  padding:.22rem .6rem;
+  border-radius:99px;
+  white-space:nowrap;
+}
+.status-done{background:var(--l2-soft);color:var(--l2);}
+.status-partial{background:var(--l3-soft);color:var(--l3);}
+.status-none{background:var(--danger-soft);color:var(--danger);}
+
+/* diagrams */
+.diagram-frame{
+  background:var(--bg-raised);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:1.2rem 1rem;
+  overflow-x:auto;
+  margin:1rem 0 1.5rem;
+}
+.diagram-frame pre.mermaid{margin:0;}
+.diagram-caption{font-size:0.82rem;color:var(--ink-dim);margin-top:.6rem;}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);margin:1rem 0 1.5rem;}
+table{border-collapse:collapse;width:100%;font-size:0.87rem;background:var(--bg-raised);}
+th,td{text-align:left;padding:.65rem .8rem;border-bottom:1px solid var(--line);vertical-align:top;}
+thead th{
+  font-family:var(--font-mono);
+  font-size:0.72rem;
+  text-transform:uppercase;
+  letter-spacing:0.04em;
+  color:var(--ink-dim);
+  background:var(--bg);
+  white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:none;}
+td code{font-size:0.83rem;background:var(--bg);padding:.1rem .35rem;border-radius:4px;}
+.ctx-l1{border-left:3px solid var(--l1);}
+.ctx-l2{border-left:3px solid var(--l2);}
+.ctx-l3{border-left:3px solid var(--l3);}
+
+/* callouts */
+.callout{
+  border-radius:var(--radius);
+  padding:1rem 1.3rem;
+  margin:1rem 0 1.5rem;
+  font-size:0.92rem;
+  border:1px solid var(--line);
+}
+.callout.warn{background:var(--l3-soft);border-color:color-mix(in srgb, var(--l3) 35%, var(--line));}
+.callout.note{background:var(--l2-soft);border-color:color-mix(in srgb, var(--l2) 30%, var(--line));}
+.callout.no{background:var(--danger-soft);border-color:color-mix(in srgb, var(--danger) 30%, var(--line));}
+.callout h4{margin:0 0 .4rem;font-size:0.85rem;text-transform:uppercase;letter-spacing:.04em;font-family:var(--font-mono);}
+
+/* phase cards */
+.phases{display:flex;flex-direction:column;gap:.9rem;}
+.phase{
+  display:grid;
+  grid-template-columns:64px 1fr;
+  gap:1rem;
+  background:var(--bg-raised);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:1.1rem 1.3rem;
+}
+.phase-n{
+  font-family:var(--font-mono);
+  font-size:1.5rem;
+  color:var(--line-strong);
+  font-weight:600;
+}
+.phase h4{margin:0 0 .5rem;font-size:1.02rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;}
+.phase-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem;margin-top:.6rem;}
+.phase-field{font-size:0.84rem;}
+.phase-field b{
+  display:block;
+  font-family:var(--font-mono);
+  font-size:0.68rem;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  color:var(--ink-dim);
+  margin-bottom:.2rem;
+}
+.phase.ai{border-color:color-mix(in srgb, var(--l3) 40%, var(--line));}
+.phase.ai .phase-n{color:var(--l3);}
+
+/* pseudocode blocks */
+pre.pseudo{
+  background:var(--bg-raised);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:1rem 1.2rem;
+  overflow-x:auto;
+  font-family:var(--font-mono);
+  font-size:0.83rem;
+  line-height:1.55;
+  color:var(--ink);
+  margin:1rem 0 1.5rem;
+}
+pre.pseudo .k{color:var(--l2);}
+pre.pseudo .c{color:var(--ink-dim);}
+
+ul.clean{padding-left:1.2rem;margin:.6rem 0;}
+ul.clean li{margin-bottom:.4rem;font-size:0.93rem;}
+
+.next-step{
+  background:var(--l2-soft);
+  border:1px solid color-mix(in srgb, var(--l2) 35%, var(--line));
+  border-radius:var(--radius);
+  padding:1.6rem 1.8rem;
+  max-width:680px;
+}
+.next-step h2{margin-top:0;color:var(--ink);}
+.next-step p{margin:.5rem 0 0;font-size:0.98rem;}
+.next-step .why{color:var(--ink-dim);font-size:0.9rem;margin-top:.7rem;}
+
+footer{max-width:70ch;color:var(--ink-dim);font-size:0.82rem;border-top:1px solid var(--line);padding-top:1.2rem;}
+
+@media (max-width: 900px){
+  .shell{flex-direction:column;}
+  .toc{position:relative;width:100%;height:auto;border-right:none;border-bottom:1px solid var(--line);top:0;}
+  main{padding:2rem 1.3rem 4rem;}
+}
+</style>
+
+<div class="shell">
+  <nav class="toc">
+    <div class="version-switch" role="tablist" aria-label="Document version">
+      <button type="button" class="version-btn" data-version-target="v1">v0.1 · Architecture</button>
+      <button type="button" class="version-btn" data-version-target="v2">v0.2 · Status</button>
+    </div>
+
+    <div data-view="v1">
+      <div class="toc-brand">Architecture Design<strong>Focus and Recover</strong></div>
+      <ol>
+        <li><a href="#overview">Architecture overview</a></li>
+        <li><a href="#system-diagram">System diagram</a></li>
+        <li><a href="#contexts">Execution contexts</a></li>
+        <li><a href="#layers">Layer responsibilities</a></li>
+        <li><a href="#classification">Logic vs tool vs agent</a></li>
+        <li><a href="#tools">Tool contract</a></li>
+        <li><a href="#messaging">Message passing</a></li>
+        <li><a href="#consent">Consent boundary</a></li>
+        <li><a href="#data-model">Data model</a></li>
+        <li><a href="#testing">Testing strategy</a></li>
+        <li><a href="#roadmap">Implementation roadmap</a></li>
+        <li><a href="#future-agent">Future agent evolution</a></li>
+        <li><a href="#tradeoffs">Decisions &amp; trade-offs</a></li>
+        <li><a href="#not-yet">What not to build yet</a></li>
+        <li><a href="#next-step">Recommended next step</a></li>
+      </ol>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:var(--l1)"></span>Layer 1 — deterministic core</div>
+        <div class="legend-item"><span class="legend-dot" style="background:var(--l2)"></span>Layer 2 — tool contracts</div>
+        <div class="legend-item"><span class="legend-dot" style="background:var(--l3)"></span>Layer 3 — AI agent (deferred)</div>
+      </div>
+    </div>
+
+    <div data-view="v2" hidden>
+      <div class="toc-brand">Status Snapshot<strong>Focus and Recover</strong></div>
+      <ol>
+        <li><a href="#status-overview">Overview</a></li>
+        <li><a href="#status-phases">Phase-by-phase status</a></li>
+        <li><a href="#status-features">MVP feature checklist</a></li>
+        <li><a href="#status-tools">Tool inventory</a></li>
+        <li><a href="#status-deferred">Deferred by design</a></li>
+        <li><a href="#status-next">Candidates for next step</a></li>
+      </ol>
+      <div class="legend">
+        <div class="legend-item"><span class="status-badge status-done">done</span></div>
+        <div class="legend-item"><span class="status-badge status-partial">partial</span></div>
+        <div class="legend-item"><span class="status-badge status-none">not started</span></div>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <div data-view="v1">
+    <div class="masthead">
+      <div class="eyebrow">Architecture · Pre-implementation</div>
+      <h1>Focus and Recover — system architecture</h1>
+      <p>A layered design for the privacy-first browser workbench defined in the market research: a deterministic core that works with no account and no network, a set of typed tool contracts, and an AI agent that is deferred, thin, and never trusted with direct browser access.</p>
+      <div class="principle-box">
+        <b>Governing rule:</b> the deterministic core must be able to ship, work, and earn trust with Layer 3 deleted entirely. Every design decision below is checked against that — if a feature only makes sense because "the AI will need it later," it does not belong in the MVP.
+      </div>
+    </div>
+
+    <section id="overview">
+      <h2><span class="section-num">01</span> Architecture overview</h2>
+      <p class="section-intro">Three layers, one direction of dependency. The core never imports the agent. The agent never touches the browser except through tools. Application logic is intentionally the largest, least glamorous layer — it is the product.</p>
+      <ul class="clean">
+        <li><span class="layer-tag tag-l1">L1</span> <b>Deterministic browser core.</b> Command menu, snapshot engine, storage, reader extraction, search, import/export. No LLM calls anywhere in this layer. Fully unit- and integration-testable without a network connection.</li>
+        <li><span class="layer-tag tag-l2">L2</span> <b>Tool contracts.</b> A narrow, typed API surface in front of a subset of Layer 1's capabilities. Tools are boring on purpose — same input, same output, every time. They are called by the UI today and, later, by the agent — never the reverse.</li>
+        <li><span class="layer-tag tag-l3">L3</span> <b>AI agent.</b> A single-purpose reasoning step that receives already-extracted text from a tool call and returns a cited result. It cannot read the DOM, call browser APIs, or open storage. It does not exist in the MVP build.</li>
+      </ul>
+      <p class="section-intro" style="margin-top:1rem;">The dependency direction is the whole point: <span class="mono">L3 → L2 → L1</span>. Deleting L3 leaves a complete product. Deleting L2 would break nothing today, since the UI could theoretically call L1 directly — L2 exists as a seam we cut <em>now</em>, while it's cheap, so the agent has somewhere safe to stand later.</p>
+    </section>
+
+    <section id="system-diagram">
+      <h2><span class="section-num">02</span> System diagram</h2>
+      <p class="section-intro">High-level shape of the extension. Solid arrows are calls that exist in the MVP; the amber path is inactive until Phase 8.</p>
+      <div class="diagram-frame">
+<pre class="mermaid">
+flowchart TB
+  U["User"] --> UI["Extension UI<br/>popup · command menu · options"]
+  UI --> SW["Service worker<br/>(background)"]
+  SW --> CS["Content script<br/>(per tab, on demand)"]
+  CS --> PAGE["Web page DOM"]
+  SW --> STORE[("Local storage<br/>IndexedDB")]
+  UI -.opt-in, consent gate.-> AGENT["AI agent<br/>(Phase 8, off by default)"]
+  AGENT -."tool calls only".-> SW
+
+  classDef l1 fill:#e4e8ea,stroke:#3b4a54,color:#1b201d;
+  classDef l2 fill:#dcede8,stroke:#1f7a68,color:#1b201d;
+  classDef l3 fill:#f2e5d2,stroke:#a86420,color:#1b201d,stroke-dasharray: 4 3;
+  classDef neutral fill:#fbfbf9,stroke:#b9bcb2,color:#1b201d;
+
+  class SW,CS,STORE,PAGE l1
+  class UI neutral
+  class AGENT l3
+</pre>
+      </div>
+      <p class="diagram-caption">The agent box is dashed and reachable only through the service worker's tool surface — never directly to storage or the page.</p>
+    </section>
+
+    <section id="contexts">
+      <h2><span class="section-num">03</span> Execution contexts</h2>
+      <p class="section-intro">Chrome extensions force this separation whether you design for it or not. The question is where each responsibility <em>should</em> sit, given each context's lifetime and privileges.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Context</th><th>Lifetime</th><th>Owns</th><th>Does not own</th></tr></thead>
+          <tbody>
+            <tr class="ctx-l1"><td><b>Popup / command menu</b></td><td>Open only while visible; destroyed on close</td><td>Rendering, keyboard nav, dispatching user intents, displaying results already computed elsewhere</td><td>Any persistent state — a closed popup must never be where "the truth" lives</td></tr>
+            <tr class="ctx-l1"><td><b>Background service worker</b></td><td>Event-driven, can be killed and woken by the browser at any time</td><td>Snapshot engine, storage reads/writes, search index, tool dispatch, message routing, tab/window lifecycle events</td><td>DOM access — service workers have none</td></tr>
+            <tr class="ctx-l1"><td><b>Content script</b></td><td>Injected per tab, only when a page-level action is invoked</td><td>Reader extraction, selection capture — anything that requires the live DOM</td><td>Storage, cross-tab state, decisions about <em>whether</em> to act — it executes, the service worker decides</td>
+            <tr class="ctx-l1"><td><b>Storage layer</b></td><td>Persistent, origin-scoped to the extension</td><td>Saved items, snapshots, notes, undo history — accessed only through the service worker</td><td>Business logic — it is a data store, not a place to put decisions</td></tr>
+            <tr class="ctx-l1"><td><b>Options / settings page</b></td><td>Open only when visited</td><td>Local-only-mode toggle, provider disclosure, permission review, export/import UI</td><td>Runtime behavior — it configures state the other contexts read, it doesn't act itself</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="section-intro">The pattern across every row: <b>content script and popup are transient and untrusted with truth; the service worker is the only long-lived authority.</b> This is not a stylistic choice — it's forced by the platform (popups and content scripts are killed constantly), but it also happens to be exactly the shape that keeps the deterministic core coherent once an agent shows up later, since the agent will talk to that same single authority.</p>
+    </section>
+
+    <section id="layers">
+      <h2><span class="section-num">04</span> Layer responsibilities &amp; the service-worker vs. content-script split</h2>
+      <p class="section-intro">The split is not "background vs. page" — it's <b>"needs the live DOM" vs. "doesn't."</b> That single question routes every capability correctly.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Capability</th><th>Context</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td><code>searchLibrary()</code></td><td><span class="layer-tag tag-l1">Service worker</span></td><td>Reads an index built from already-stored data. No page involved at all.</td></tr>
+            <tr><td><code>saveItem()</code></td><td><span class="layer-tag tag-l1">Service worker</span></td><td>Writes to IndexedDB. The content it saves was already extracted and handed over — it doesn't reach back into the page itself.</td></tr>
+            <tr><td><code>getSnapshot()</code> / <code>restoreSnapshot()</code></td><td><span class="layer-tag tag-l1">Service worker</span></td><td>Operates on <code>chrome.tabs</code> / <code>chrome.sessions</code> APIs and storage — both background-only APIs, no DOM needed.</td></tr>
+            <tr><td><code>extractReadableContent()</code></td><td><span class="layer-tag tag-l1">Content script</span> (invoked by SW)</td><td>Requires the live, rendered DOM of a specific tab. Cannot be done from the background.</td></tr>
+            <tr><td><code>getSelection()</code></td><td><span class="layer-tag tag-l1">Content script</span> (invoked by SW)</td><td>Selection state exists only inside the page's rendering context.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note">
+        <h4>Reasoning</h4>
+        A content script is expensive and risky to keep resident: it's per-tab, it multiplies with every open tab, and it's the closest thing the extension has to "running inside someone else's page." So it should do exactly one job — reach into the DOM when explicitly asked — and hand the result back immediately. Everything that <em>doesn't</em> strictly need the DOM should be pulled back into the service worker, where there's one instance, one source of truth, and no per-page attack surface. This is also why the agent (Layer 3) is designed to never talk to a content script directly: one fewer context that has to reason about consent and injection safety.
+      </div>
+    </section>
+
+    <section id="classification">
+      <h2><span class="section-num">05</span> Application logic vs. tool vs. agent</h2>
+      <p class="section-intro">The determining question for each row is: <i>is this deterministic, is it reused by more than one caller, and does it require judgment on unstructured input?</i></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Capability</th><th>App logic</th><th>Tool</th><th>Agent</th></tr></thead>
+          <tbody>
+            <tr><td>Command menu UI, keyboard routing</td><td>✅</td><td></td><td></td></tr>
+            <tr><td>Undo stack management</td><td>✅</td><td></td><td></td></tr>
+            <tr><td>Tab snapshot capture / restore</td><td>✅ (orchestration)</td><td>✅ (as <code>getSnapshot</code>/<code>restoreSnapshot</code>)</td><td></td></tr>
+            <tr><td>Reader-mode DOM extraction</td><td></td><td>✅ <code>extractReadableContent</code></td><td></td></tr>
+            <tr><td>Text selection capture</td><td></td><td>✅ <code>getSelection</code></td><td></td></tr>
+            <tr><td>Save / search local library</td><td></td><td>✅ <code>saveItem</code>, <code>searchLibrary</code></td><td></td></tr>
+            <tr><td>Import / export formatting</td><td>✅</td><td></td><td></td></tr>
+            <tr><td>Permission request flow</td><td>✅</td><td></td><td></td></tr>
+            <tr><td>Consent / provider-disclosure UI</td><td>✅</td><td></td><td></td></tr>
+            <tr><td>Summarize extracted text with citations</td><td></td><td></td><td>✅ (deferred)</td></tr>
+            <tr><td>Extract facts / tables from text</td><td></td><td></td><td>✅ (deferred)</td></tr>
+            <tr><td>Deciding <em>whether</em> to call the agent</td><td>✅ (the user decides, via UI)</td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="clean">
+        <li><b>App logic</b> — orchestrates and renders; deterministic but not reusable enough to warrant a contract (e.g. no one but the command menu will ever call "route keyboard input").</li>
+        <li><b>Tool</b> — deterministic <i>and</i> reusable across callers (UI today, agent later); worth the overhead of a typed input/output contract and independent tests.</li>
+        <li><b>Agent</b> — only for steps that require interpreting unstructured natural-language content and cannot be specified as a fixed input→output rule.</li>
+      </ul>
+      <div class="callout warn">
+        <h4>Notice what's absent</h4>
+        Nothing in the MVP row set is an agent. That's the research talking, not caution for its own sake — the whole "Focus and Recover" scope is deterministic by definition.
+      </div>
+    </section>
+
+    <section id="tools">
+      <h2><span class="section-num">06</span> Initial tool contract</h2>
+      <p class="section-intro">Seven tools — the minimum that covers the MVP's application logic and gives Layer 3 something to call later without adding a single tool "for the AI."</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tool</th><th>Purpose</th><th>Input</th><th>Output</th><th>Errors</th><th>Permission</th><th>Context</th><th>Agent-exposable?</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code>getSelection</code></td>
+              <td>Capture current selection in a tab</td>
+              <td><code>tabId</code></td>
+              <td><code>{ text, spans[] }</code></td>
+              <td><code>NO_SELECTION</code>, <code>TAB_NOT_FOUND</code></td>
+              <td><code>activeTab</code></td>
+              <td>Content script</td>
+              <td>Yes — read-only, user-invoked</td>
+            </tr>
+            <tr>
+              <td><code>extractReadableContent</code></td>
+              <td>Parse a page into clean article content with a fallback to raw page</td>
+              <td><code>tabId</code></td>
+              <td><code>{ text, title, sourceUrl, excerptSpans[], extractionOk: bool }</code></td>
+              <td><code>EXTRACTION_FAILED</code> (non-fatal, falls back), <code>TAB_NOT_FOUND</code></td>
+              <td><code>activeTab</code></td>
+              <td>Content script</td>
+              <td>Yes — this is the primary agent input path</td>
+            </tr>
+            <tr>
+              <td><code>saveItem</code></td>
+              <td>Persist a page, selection, or note to local library</td>
+              <td><code>{ content, sourceUrl, type, spans? }</code></td>
+              <td><code>{ itemId, savedAt }</code></td>
+              <td><code>STORAGE_FULL</code>, <code>INVALID_CONTENT</code></td>
+              <td>None beyond storage</td>
+              <td>Service worker</td>
+              <td>No — write action stays user-initiated only</td>
+            </tr>
+            <tr>
+              <td><code>searchLibrary</code></td>
+              <td>Query saved items, tabs, notes by text</td>
+              <td><code>{ query, filters? }</code></td>
+              <td><code>{ results[] }</code></td>
+              <td><code>INDEX_UNAVAILABLE</code></td>
+              <td>None</td>
+              <td>Service worker</td>
+              <td>Deferred — only if a future agent needs "find related saved items"</td>
+            </tr>
+            <tr>
+              <td><code>getSnapshot</code></td>
+              <td>Read a saved tab/session snapshot</td>
+              <td><code>sessionId</code></td>
+              <td><code>{ tabs[], windowLayout, capturedAt }</code></td>
+              <td><code>SNAPSHOT_NOT_FOUND</code></td>
+              <td>None beyond storage</td>
+              <td>Service worker</td>
+              <td>No — out of agent scope entirely</td>
+            </tr>
+            <tr>
+              <td><code>restoreSnapshot</code></td>
+              <td>Reopen a saved tab/session snapshot</td>
+              <td><code>sessionId</code></td>
+              <td><code>{ restoredTabIds[] }</code></td>
+              <td><code>SNAPSHOT_NOT_FOUND</code>, <code>PARTIAL_RESTORE</code></td>
+              <td><code>tabs</code></td>
+              <td>Service worker</td>
+              <td>No — mutates browser state; never agent-callable</td>
+            </tr>
+            <tr>
+              <td><code>captureSnapshot</code></td>
+              <td>Create a snapshot of current tabs/window on demand or on interval</td>
+              <td><code>{ scope: "window" | "all" }</code></td>
+              <td><code>{ sessionId, tabCount }</code></td>
+              <td><code>NO_TABS</code></td>
+              <td><code>tabs</code></td>
+              <td>Service worker</td>
+              <td>No</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note">
+        <h4>Why these seven and not more</h4>
+        Every tool here backs a capability already listed in the MVP scope. There is no <code>summarize()</code> tool — summarization is an agent behavior that <i>consumes</i> the output of <code>extractReadableContent</code>, it isn't a tool itself. Notice also that the two most powerful mutating tools — <code>saveItem</code> and <code>restoreSnapshot</code> — are marked non-agent-callable by design, not by omission: an agent should never be the thing that writes to storage or reopens tabs.
+      </div>
+    </section>
+
+    <section id="messaging">
+      <h2><span class="section-num">07</span> Message-passing design</h2>
+      <p class="section-intro">One request shape, one response shape, used for every hop. The service worker is always the router — UI and content scripts never talk to each other directly.</p>
+      <div class="diagram-frame">
+<pre class="mermaid">
+sequenceDiagram
+  participant UI as Command menu / popup
+  participant SW as Service worker
+  participant CS as Content script
+  participant PG as Web page
+
+  UI->>SW: TOOL_CALL { tool: "extractReadableContent", input: { tabId } }
+  SW->>SW: check permission + tab validity
+  SW->>CS: inject (if not present) + EXTRACT_REQUEST
+  CS->>PG: read DOM
+  PG-->>CS: rendered content
+  CS-->>SW: EXTRACT_RESULT { text, spans, extractionOk }
+  SW-->>UI: TOOL_RESULT { ok: true, data }
+  Note over UI,SW: on failure at any hop
+  SW-->>UI: TOOL_RESULT { ok: false, error: { code, message } }
+</pre>
+      </div>
+      <p class="section-intro">Contract shape (structure, not implementation):</p>
+      <pre class="pseudo"><span class="c">// Every message on every hop follows this envelope</span>
+Request  = { <span class="k">id</span>, <span class="k">tool</span>: ToolName, <span class="k">input</span>: object }
+Response = { <span class="k">id</span>, <span class="k">ok</span>: boolean, <span class="k">data</span>?: object, <span class="k">error</span>?: { code, message } }
+
+<span class="c">// The service worker is the only context allowed to originate</span>
+<span class="c">// a content-script message; UI never messages a content script directly.</span></pre>
+      <div class="callout note">
+        <h4>Why route everything through the service worker</h4>
+        Three reasons. First, permission and consent checks need exactly one enforcement point — put it anywhere else and it can be bypassed by a caller that doesn't know to check. Second, content scripts come and go per tab; the service worker is the only context that reliably knows which tab is valid right now. Third, this is the exact chokepoint the agent will later be forced through — designing the message contract around "one router, one envelope shape" now means Layer 3 in Phase 8 is just another caller of an interface that already exists, not a redesign.
+      </div>
+    </section>
+
+    <section id="consent">
+      <h2><span class="section-num">08</span> Consent &amp; privacy boundary</h2>
+      <p class="section-intro">The tool boundary controls <i>what</i> can be called. It does not, by itself, control <i>whether the user agreed</i>. Those are enforced at different points on purpose.</p>
+      <div class="diagram-frame">
+<pre class="mermaid">
+flowchart LR
+  A["User clicks<br/>'Summarize with AI'"] --> B["Disclosure UI:<br/>shows exact text + provider"]
+  B --> C{"User confirms?"}
+  C -- No --> X["Nothing sent.<br/>No tool call made."]
+  C -- Yes --> D["extractReadableContent()<br/>tool call"]
+  D --> E["Agent receives text<br/>+ marks processing state"]
+  E --> F["Summary + source spans<br/>returned to UI"]
+
+  classDef l2 fill:#dcede8,stroke:#1f7a68,color:#1b201d;
+  classDef l3 fill:#f2e5d2,stroke:#a86420,color:#1b201d;
+  classDef gate fill:#fbfbf9,stroke:#b9bcb2,color:#1b201d;
+  class D l2
+  class E,F l3
+  class A,B,C,X gate
+</pre>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Enforcement point</th><th>Lives in</th><th>Enforces</th></tr></thead>
+          <tbody>
+            <tr><td>Explicit user action</td><td>App logic (UI)</td><td>No code path reaches the agent without a direct click — never a side effect of navigation, save, or search</td></tr>
+            <tr><td>Content disclosure</td><td>App logic (UI)</td><td>The exact text and character count about to be sent is shown before confirmation, not after</td></tr>
+            <tr><td>Provider disclosure</td><td>App logic (UI) + settings</td><td>Which external provider (or "local model") is named, every time, not buried in settings</td></tr>
+            <tr><td>Local-only mode</td><td>App logic (global setting, checked in service worker)</td><td>When on, the service worker refuses to route any <code>AGENT_CALL</code> message at all — the switch lives above the agent, not inside it</td></tr>
+            <tr><td>Permission boundary</td><td>Tool layer (service worker)</td><td>A tool call fails closed if the required browser permission isn't granted, regardless of who's calling it</td></tr>
+            <tr><td>Processing status</td><td>App logic (UI), sourced from tool/agent state)</td><td>Visible "sending / processed / failed" state — never a silent background call</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn">
+        <h4>Structural, not disciplinary</h4>
+        The reason to spread this across <i>two</i> layers (app logic gates the decision, the tool layer gates the capability) instead of trusting the agent to "behave" is that an agent's behavior is a prompt away from changing. A UI gate and a service-worker permission check are not. If Layer 3 is ever swapped, extended, or misconfigured, the worst case is a failed tool call — not a silent leak.
+      </div>
+    </section>
+
+    <section id="data-model">
+      <h2><span class="section-num">09</span> Minimal data model</h2>
+      <p class="section-intro">Six entities, all local, all in IndexedDB (or equivalent). No vector store, no auth table, no sync metadata — none are required by the MVP scope.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Entity</th><th>Key fields</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><b>SavedItem</b></td><td><code>id, type (page|selection|note), title, content, sourceRef, createdAt, tags[]</code></td><td>The unit returned by <code>searchLibrary</code></td></tr>
+            <tr><td><b>SourceRef</b></td><td><code>url, capturedAt, extractionOk</code></td><td>Embedded in SavedItem — this is what makes results "source-preserving"</td></tr>
+            <tr><td><b>ExtractionSpan</b></td><td><code>start, end, text</code></td><td>Offsets into the original extracted text; lets a later summary point back to an exact passage</td></tr>
+            <tr><td><b>TabSnapshot</b></td><td><code>id, capturedAt, scope, tabs[] {url, title, pinned, groupId}, windowLayout</code></td><td>One row per capture; restore reads this directly</td></tr>
+            <tr><td><b>Note</b></td><td><code>id, itemId?, text, createdAt</code></td><td>Optionally attached to a SavedItem, or standalone</td></tr>
+            <tr><td><b>UndoEntry</b></td><td><code>id, action, payload, createdAt, expiresAt</code></td><td>Short-lived ring buffer, not permanent history — enough to reverse the last N destructive actions</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="section-intro">Every entity above already exists to satisfy Layer 1 requirements from the research (source-preserving, reversible, portable). <code>ExtractionSpan</code> is the only field set that's also exactly what a future cited-summary needs — it's shared infrastructure, not AI-specific infrastructure.</p>
+    </section>
+
+    <section id="testing">
+      <h2><span class="section-num">10</span> Testing strategy</h2>
+      <p class="section-intro">Mapped to the research's own validation thresholds (90% restore, 85% extraction, zero confusion about data flow).</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Test type</th><th>Layer</th><th>Validates</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td><b>Unit</b></td><td><span class="layer-tag tag-l1">L1</span></td><td>Pure functions: undo stack transitions, snapshot diffing, search ranking</td><td>Given a stored snapshot, restoring twice produces idempotent tab state</td></tr>
+            <tr><td><b>Integration</b></td><td><span class="layer-tag tag-l1">L1</span> + <span class="layer-tag tag-l2">L2</span></td><td>Tool contracts against real storage / real (headless) tabs</td><td><code>saveItem</code> → <code>searchLibrary</code> round-trip returns the saved item</td></tr>
+            <tr><td><b>Browser-extension (e2e)</b></td><td>All L1 contexts together</td><td>Real Chrome behavior: pinned tabs, tab groups, incognito, restart</td><td>Close window with 20 tabs (5 pinned, 2 grouped) → restore → assert exact layout</td></tr>
+            <tr><td><b>Extraction corpus</b></td><td><span class="layer-tag tag-l2">L2</span></td><td>Reader extraction success rate across page archetypes</td><td>Fixed set of saved article/table/SPA/paywall pages, scored against the 85% threshold</td></tr>
+            <tr><td><b>Agent evaluation</b></td><td><span class="layer-tag tag-l3">L3</span> (Phase 8 only)</td><td>Summary faithfulness, citation accuracy — <i>not</i> browser behavior</td><td>Given fixed extracted text, does the returned span actually contain the claim?</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="section-intro">The important separation: agent evaluation never needs a real browser (it consumes tool output, not pages), and browser-extension tests never need the agent. They can be built, run, and gated in CI completely independently — which is the payoff of the layering, not just a nice side effect.</p>
+    </section>
+
+    <section id="roadmap">
+      <h2><span class="section-num">11</span> Phased implementation roadmap</h2>
+      <p class="section-intro">Eight phases. Each one should be shippable and demoable on its own — none depend on a phase that comes after them.</p>
+      <div class="phases">
+        <div class="phase">
+          <div class="phase-n">01</div>
+          <div>
+            <h4>Extension skeleton</h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b>Manifest, empty popup, command-menu shell, background service worker that logs lifecycle events</div>
+              <div class="phase-field"><b>Not</b>Any real feature logic, any storage schema yet</div>
+              <div class="phase-field"><b>Test</b>Extension loads unpacked, popup opens, service worker survives a reload</div>
+              <div class="phase-field"><b>Milestone</b>Ctrl/Cmd+Shift+K opens an empty command menu</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase">
+          <div class="phase-n">02</div>
+          <div>
+            <h4>Local storage</h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b>IndexedDB schema for the six entities above, a thin storage access module in the service worker</div>
+              <div class="phase-field"><b>Not</b>Any UI for it yet, no sync, no encryption</div>
+              <div class="phase-field"><b>Test</b>Unit tests: write/read/delete round-trip for each entity</div>
+              <div class="phase-field"><b>Milestone</b>Data survives a service-worker restart and a browser restart</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase">
+          <div class="phase-n">03</div>
+          <div>
+            <h4>Save / search</h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b><code>saveItem</code>, <code>searchLibrary</code> as real tool contracts; command-menu UI for both</div>
+              <div class="phase-field"><b>Not</b>Reader extraction yet — save raw selected text or URL+title only</div>
+              <div class="phase-field"><b>Test</b>Integration: save 50 items, search returns correct subset under 100ms</div>
+              <div class="phase-field"><b>Milestone</b>User can save a selection and find it again by keyword</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase">
+          <div class="phase-n">04</div>
+          <div>
+            <h4>Tab snapshot / restore / undo</h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b><code>captureSnapshot</code>, <code>getSnapshot</code>, <code>restoreSnapshot</code>, undo stack for close/save actions</div>
+              <div class="phase-field"><b>Not</b>Automatic/scheduled snapshotting yet — manual trigger only</div>
+              <div class="phase-field"><b>Test</b>e2e: pinned tabs, tab groups, multi-window restore fidelity</div>
+              <div class="phase-field"><b>Milestone</b>Close a 15-tab window, restore it exactly, undo an accidental close</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase">
+          <div class="phase-n">05</div>
+          <div>
+            <h4>Reader extraction</h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b><code>extractReadableContent</code> content script, fallback-to-original-page path, reader view UI (typography, contrast)</div>
+              <div class="phase-field"><b>Not</b>Site-specific selector overrides — plain heuristic extraction only</div>
+              <div class="phase-field"><b>Test</b>Extraction corpus run across article/table/SPA/paywall archetypes</div>
+              <div class="phase-field"><b>Milestone</b>85%+ extraction success on the article-page test set; graceful fallback on the rest</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase">
+          <div class="phase-n">06</div>
+          <div>
+            <h4>Tool contracts finalized</h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b>Formalize all 7 tools behind one message envelope; error codes standardized; permission checks centralized in the service worker</div>
+              <div class="phase-field"><b>Not</b>No new capabilities — this phase is a refactor/hardening pass on Phases 2-5</div>
+              <div class="phase-field"><b>Test</b>Contract tests: every tool rejects malformed input and missing permissions identically</div>
+              <div class="phase-field"><b>Milestone</b>Every existing feature routes through a named tool call, none bypass it</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase">
+          <div class="phase-n">07</div>
+          <div>
+            <h4>Testing &amp; reliability</h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b>Full e2e suite against the research's own thresholds; telemetry-free reliability logging (local only)</div>
+              <div class="phase-field"><b>Not</b>No new features — this phase exists to hit the launch bar</div>
+              <div class="phase-field"><b>Test</b>Run the validation plan's own four scenarios with real testers</div>
+              <div class="phase-field"><b>Milestone</b>≥90% restore success, ≥85% extraction success, zero destructive-action complaints</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase ai">
+          <div class="phase-n">08</div>
+          <div>
+            <h4>AI summary / extraction <span class="layer-tag tag-l3" style="margin-left:.4rem;">Layer 3 begins here</span></h4>
+            <div class="phase-grid">
+              <div class="phase-field"><b>Build</b>Consent UI, one agent call (summarize-with-citations) wired to <code>extractReadableContent</code> output, local-only-mode switch</div>
+              <div class="phase-field"><b>Not</b>No multi-step agent, no autonomous browsing, no second agent yet</div>
+              <div class="phase-field"><b>Test</b>Agent evaluation corpus: citation accuracy against fixed extracted text</div>
+              <div class="phase-field"><b>Milestone</b>User can opt in, see exactly what's sent, and get a cited summary — or turn it off entirely with no functional loss elsewhere</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="future-agent">
+      <h2><span class="section-num">12</span> Future agent evolution</h2>
+      <p class="section-intro">Not built now — shown only to confirm the current design doesn't box the future in.</p>
+      <div class="diagram-frame">
+<pre class="mermaid">
+flowchart TB
+  U["User"] --> UI["Command / UI"]
+  UI --> CONSENT["Consent gate"]
+  CONSENT --> AGENT["Summarizer agent"]
+  AGENT --> TOOLS["Tool contracts"]
+  TOOLS --> CORE["Deterministic browser core"]
+  CORE --> RESULT["Source-preserving result"]
+
+  classDef l3 fill:#f2e5d2,stroke:#a86420,color:#1b201d;
+  classDef l2 fill:#dcede8,stroke:#1f7a68,color:#1b201d;
+  classDef l1 fill:#e4e8ea,stroke:#3b4a54,color:#1b201d;
+  class AGENT l3
+  class TOOLS l2
+  class CORE l1
+</pre>
+      </div>
+      <p class="section-intro">A second agent — say, a Critic that checks the Summarizer's citations actually appear in the source spans before showing the result to the user — slots in <i>beside</i> the Summarizer, not inside the core:</p>
+      <div class="diagram-frame">
+<pre class="mermaid">
+flowchart LR
+  AGENT["Summarizer agent"] --> DRAFT["Draft summary + claimed spans"]
+  DRAFT --> CRITIC["Critic agent"]
+  CRITIC -- "spans verified" --> RESULT["Shown to user"]
+  CRITIC -- "spans don't match" --> RETRY["Flagged / discarded"]
+  TOOLS["Tool contracts"] -.same interface.-> AGENT
+  TOOLS -.same interface.-> CRITIC
+
+  classDef l3 fill:#f2e5d2,stroke:#a86420,color:#1b201d;
+  classDef l2 fill:#dcede8,stroke:#1f7a68,color:#1b201d;
+  class AGENT,CRITIC l3
+  class TOOLS l2
+</pre>
+      </div>
+      <p class="section-intro">Because both agents consume the same tool contracts and neither touches the browser core directly, adding the Critic is purely additive — Layer 1 and Layer 2 don't change at all. That's the payoff of paying the seam cost now.</p>
+    </section>
+
+    <section id="tradeoffs">
+      <h2><span class="section-num">13</span> Architectural decisions &amp; trade-offs</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Decision</th><th>Trade-off accepted</th><th>Why it's worth it</th></tr></thead>
+          <tbody>
+            <tr><td>Service worker as single router for all messages</td><td>Extra hop vs. letting UI talk to content scripts directly</td><td>One enforcement point for permissions/consent; the seam the agent will use later already exists</td></tr>
+            <tr><td>Tool layer exists before any agent does</td><td>More upfront structure than a "just call storage directly" MVP</td><td>Refactoring app logic into tool contracts <i>after</i> an agent depends on ad hoc internals is much more expensive than building the seam first</td></tr>
+            <tr><td>Consent enforced in app logic, not inside the agent</td><td>Duplicate-feeling checks (UI gate + service-worker permission check)</td><td>Privacy holds even if the agent's prompt or provider changes; it isn't the agent's job to remember to ask</td></tr>
+            <tr><td>No vector DB / RAG for Phase 8</td><td>Summarization only works on the currently-open page's extracted text, not "search across my whole library semantically"</td><td>Not in the MVP scope at all; adding one now would be infrastructure built for a feature that doesn't exist yet</td></tr>
+            <tr><td>Single-agent, single-call design (no loop, no autonomy)</td><td>Agent can't do multi-step research or navigate on its own</td><td>Directly matches the research's warning against "another AI sidebar"; a bounded call is also far easier to make trustworthy and testable</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="not-yet">
+      <h2><span class="section-num">14</span> What not to build yet</h2>
+      <ul class="clean">
+        <li>Any agent, agent loop, or multi-agent orchestration</li>
+        <li>Autonomous page navigation or browsing by AI</li>
+        <li>Direct DOM/storage/browser-API access from anything called "agent"</li>
+        <li>Cloud sync, accounts, or authentication</li>
+        <li>Vector database or embedding-based retrieval</li>
+        <li>Site-specific extraction overrides (progressive, post-MVP per the research)</li>
+        <li>Firefox/cross-browser support</li>
+        <li>Any UI surface for AI settings beyond a single local-only-mode toggle</li>
+      </ul>
+    </section>
+
+    <section id="next-step" style="margin-bottom:2rem;">
+      <div class="next-step">
+        <h2 style="font-size:1.2rem;">Recommended next step</h2>
+        <p>Build Phase 1 only: the extension skeleton. Manifest v3, an empty command-menu popup that opens on Ctrl/Cmd+Shift+K, and a background service worker that does nothing but log its own install/wake/sleep lifecycle to the console.</p>
+        <p class="why">Why this and nothing more: it's the smallest slice that proves the two load-bearing execution contexts (popup, service worker) actually exist and communicate, before a single byte of storage schema or feature logic depends on that being true.</p>
+      </div>
+    </section>
+
+    <footer>
+      Based on <span class="mono">MARKET_RESEARCH.md</span> (2026-08-23). No implementation code included by design — this document is the seam plan for the phases above.
+    </footer>
+    </div>
+
+    <div data-view="v2" hidden>
+      <div class="masthead">
+        <div class="eyebrow">Status snapshot · checked 2026-08-24</div>
+        <h1>Focus and Recover — implementation status</h1>
+        <p>A checklist of what's actually built against what v0.1 planned. Phases 1–7 of the roadmap are implemented; Phase 8 (AI) has not been started. This page is a snapshot, not a redesign — v0.1's architecture is unchanged and still governs how anything new gets built.</p>
+        <div class="principle-box">
+          <b>Reading this page:</b> <span class="status-badge status-done">done</span> means built and manually verified against v0.1's own milestone for that phase. <span class="status-badge status-partial">partial</span> means the tool/feature exists but with narrower scope than v0.1 described. <span class="status-badge status-none">not started</span> means no code exists for it yet.
+        </div>
+      </div>
+
+      <section id="status-overview">
+        <h2><span class="section-num">01</span> Overview</h2>
+        <p class="section-intro">Seven of the eight roadmap phases are complete. The deterministic core (Layers 1–2) is fully built and hardened; Layer 3 (the AI agent) has not been started, which is consistent with v0.1's own governing rule that the core should work completely with Layer 3 deleted.</p>
+        <ul class="clean">
+          <li><span class="status-badge status-done">done</span> Phases 1–7 — extension skeleton, storage, save/search, tab snapshots + undo, reader extraction, hardened tool contracts, local reliability logging.</li>
+          <li><span class="status-badge status-none">not started</span> Phase 8 — AI summary/extraction. No provider chosen, no consent UI built.</li>
+          <li><span class="status-badge status-partial">partial</span> A handful of items from the original MVP feature list (not the phase roadmap) are narrower than first scoped — see the feature checklist below.</li>
+        </ul>
+      </section>
+
+      <section id="status-phases">
+        <h2><span class="section-num">02</span> Phase-by-phase status</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Phase</th><th>Status</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>01 · Extension skeleton</td><td><span class="status-badge status-done">done</span></td><td>Manifest V3, command-menu popup, <code>Ctrl/Cmd+Shift+K</code> via <code>_execute_action</code>, service worker with lifecycle logging.</td></tr>
+              <tr><td>02 · Local storage</td><td><span class="status-badge status-done">done</span></td><td>Four IndexedDB stores (savedItems, tabSnapshots, notes, undoEntries) plus a manual self-test.</td></tr>
+              <tr><td>03 · Save / search</td><td><span class="status-badge status-done">done</span></td><td><code>saveItem</code> / <code>searchLibrary</code> as tools, wired to the command menu. Saves the current page's title + URL only — not a text selection.</td></tr>
+              <tr><td>04 · Tab snapshot / restore / undo</td><td><span class="status-badge status-done">done</span></td><td><code>captureSnapshot</code> / <code>getSnapshot</code> / <code>restoreSnapshot</code> plus event-driven "undo last close." Manual trigger only, as v0.1 specified; undo covers tab-close, not save/clean actions.</td></tr>
+              <tr><td>05 · Reader extraction</td><td><span class="status-badge status-done">done</span></td><td>On-demand heuristic extraction (no persistent content script), graceful fallback, font-size + contrast controls in a dedicated reader tab. Heuristic later improved to score multi-level ancestors, not just direct parents, after failing on Medium-style per-paragraph wrapper markup.</td></tr>
+              <tr><td>06 · Tool contracts finalized</td><td><span class="status-badge status-done">done</span></td><td>Centralized <code>chrome.permissions.contains()</code> check in <code>callTool()</code>, all errors normalized to carry a <code>.code</code>, popup no longer calls <code>chrome.tabs</code> directly.</td></tr>
+              <tr><td>07 · Testing &amp; reliability</td><td><span class="status-badge status-done">done</span></td><td>Local-only <code>reliabilityEvents</code> store logging restore/extraction outcomes; <code>getReliabilityStats</code> tool; manual e2e script mapped to the research doc's validation scenarios. No automated browser test suite — no bundler/framework was introduced for one, by design.</td></tr>
+              <tr><td>08 · AI summary / extraction</td><td><span class="status-badge status-none">not started</span></td><td>No provider decision made, no consent UI designed. First phase that needs a real design conversation before any code.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="status-features">
+        <h2><span class="section-num">03</span> MVP feature checklist</h2>
+        <p class="section-intro">Against the original feature list (not the phase roadmap) — some items are narrower in practice than first scoped.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Ctrl/Cmd+Shift+K command menu</td><td><span class="status-badge status-done">done</span></td><td>—</td></tr>
+              <tr><td>Clean current page into a reader view</td><td><span class="status-badge status-done">done</span></td><td>—</td></tr>
+              <tr><td>Preserve original-page link and restore view</td><td><span class="status-badge status-done">done</span></td><td>"View original page" link always shown in the reader tab.</td></tr>
+              <tr><td>Save the current page</td><td><span class="status-badge status-done">done</span></td><td>Title + URL only — no page body text is saved.</td></tr>
+              <tr><td>Save selected text</td><td><span class="status-badge status-none">not started</span></td><td><code>getSelection</code>, the one tool from v0.1's original contract not yet built.</td></tr>
+              <tr><td>Save and restore tab sets</td><td><span class="status-badge status-done">done</span></td><td>Manual trigger only — matches v0.1's explicit Phase 4 scope.</td></tr>
+              <tr><td>Automatic tab-set snapshots</td><td><span class="status-badge status-none">not started</span></td><td>Deferred by design, not a gap — v0.1 explicitly excluded this from Phase 4.</td></tr>
+              <tr><td>Search open tabs and saved items</td><td><span class="status-badge status-partial">partial</span></td><td><code>searchLibrary</code> searches saved items only; currently open tabs are not part of the search index.</td></tr>
+              <tr><td>Undo for close actions</td><td><span class="status-badge status-done">done</span></td><td>Event-driven, 30-second window, single most-recent closed tab.</td></tr>
+              <tr><td>Undo for save / clean actions</td><td><span class="status-badge status-none">not started</span></td><td>The <code>UndoEntry</code> store supports it structurally; nothing writes an entry for these actions yet.</td></tr>
+              <tr><td>Export / import (Markdown, JSON, URL list)</td><td><span class="status-badge status-none">not started</span></td><td>No export/import tool or UI exists yet.</td></tr>
+              <tr><td>Keyboard navigation</td><td><span class="status-badge status-partial">partial</span></td><td>Input auto-focuses on open; no arrow-key navigation through the result list yet.</td></tr>
+              <tr><td>Accessible focus mode</td><td><span class="status-badge status-partial">partial</span></td><td>Reader view has font-size + 3 contrast themes; no dedicated accessibility settings surface.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="status-tools">
+        <h2><span class="section-num">04</span> Tool inventory</h2>
+        <p class="section-intro">6 of the original 7 tools are built. 7 additional tools exist beyond that original contract — added because the UI needed them, not as scope creep (each backs an existing, already-listed capability rather than a new one).</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tool</th><th>From v0.1's original 7</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td><code>saveItem</code></td><td>✅</td><td><span class="status-badge status-done">done</span></td></tr>
+              <tr><td><code>searchLibrary</code></td><td>✅</td><td><span class="status-badge status-done">done</span></td></tr>
+              <tr><td><code>getSnapshot</code></td><td>✅</td><td><span class="status-badge status-done">done</span></td></tr>
+              <tr><td><code>restoreSnapshot</code></td><td>✅</td><td><span class="status-badge status-done">done</span></td></tr>
+              <tr><td><code>captureSnapshot</code></td><td>✅</td><td><span class="status-badge status-done">done</span></td></tr>
+              <tr><td><code>extractReadableContent</code></td><td>✅</td><td><span class="status-badge status-done">done</span></td></tr>
+              <tr><td><code>getSelection</code></td><td>✅</td><td><span class="status-badge status-none">not started</span></td></tr>
+              <tr><td><code>listSnapshots</code></td><td>—</td><td><span class="status-badge status-done">done</span> (added: UI needs to list snapshots before restoring one)</td></tr>
+              <tr><td><code>listUndoEntries</code></td><td>—</td><td><span class="status-badge status-done">done</span> (added: UI needs to know if an undo entry exists)</td></tr>
+              <tr><td><code>undoLastAction</code></td><td>—</td><td><span class="status-badge status-done">done</span> (added: the actual undo mechanism, not specified as a named tool in v0.1)</td></tr>
+              <tr><td><code>getReaderContent</code></td><td>—</td><td><span class="status-badge status-done">done</span> (added: the reader tab needs to fetch its handed-off content)</td></tr>
+              <tr><td><code>getActiveTab</code></td><td>—</td><td><span class="status-badge status-done">done</span> (added in Phase 6: removed a direct <code>chrome.tabs</code> call from the popup)</td></tr>
+              <tr><td><code>openUrl</code></td><td>—</td><td><span class="status-badge status-done">done</span> (added in Phase 6, same reason)</td></tr>
+              <tr><td><code>getReliabilityStats</code></td><td>—</td><td><span class="status-badge status-done">done</span> (added in Phase 7: read-only view over the reliability log)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="status-deferred">
+        <h2><span class="section-num">05</span> Deferred by design — not gaps</h2>
+        <p class="section-intro">Everything below was explicitly excluded by v0.1's own constraints. Listed here so it isn't mistaken for missing work.</p>
+        <ul class="clean">
+          <li>Automatic / scheduled tab-set snapshotting</li>
+          <li>Site-specific reader extraction overrides</li>
+          <li>Firefox / cross-browser support</li>
+          <li>Vector database or embedding-based retrieval</li>
+          <li>Authentication or accounts</li>
+          <li>Cloud / encrypted sync</li>
+          <li>Any AI agent, multi-agent orchestration, or autonomous browsing (Phase 8 and beyond)</li>
+        </ul>
+      </section>
+
+      <section id="status-next" style="margin-bottom:2rem;">
+        <div class="next-step">
+          <h2 style="font-size:1.2rem;">Candidates for next step</h2>
+          <p><b>Option A:</b> build <code>getSelection</code> — the one tool left from v0.1's original contract — to close the gap on "save selected text," the last undone item from the core MVP feature list that doesn't require touching Phase 8.</p>
+          <p><b>Option B:</b> begin Phase 8 by first deciding an AI provider and designing the consent UI per v0.1's Consent &amp; Privacy Boundary section, before writing any agent code.</p>
+          <p class="why">Neither has been started; this is a decision point, not a recommendation to pick one over the other.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var buttons = document.querySelectorAll(".version-btn");
+  var views = document.querySelectorAll("[data-view]");
+
+  function setVersion(version) {
+    views.forEach(function (el) {
+      el.hidden = el.getAttribute("data-view") !== version;
+    });
+    buttons.forEach(function (btn) {
+      var active = btn.dataset.versionTarget === version;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    try { localStorage.setItem("workbench-doc-version", version); } catch (e) {}
+  }
+
+  buttons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setVersion(btn.dataset.versionTarget);
+    });
+  });
+
+  var initial = "v1";
+  try {
+    initial = localStorage.getItem("workbench-doc-version") || "v1";
+  } catch (e) {}
+  setVersion(initial);
+})();
+</script>

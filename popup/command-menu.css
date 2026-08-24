@@ -1,0 +1,82 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fbfbf9;
+  --ink: #1b201d;
+  --ink-dim: #5a6058;
+  --line: #d7d9d2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1f1c;
+    --ink: #e7e9e4;
+    --ink-dim: #a3aa9f;
+    --line: #333831;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 420px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.command-menu {
+  padding: 10px;
+}
+
+.command-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  outline: none;
+}
+
+.command-input:focus {
+  border-color: var(--ink-dim);
+}
+
+.command-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.command-empty {
+  padding: 10px 4px;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.command-item {
+  padding: 10px 8px;
+  font-size: 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-item:hover {
+  background: var(--line);
+}
+
+.status-line {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--ink-dim);
+}

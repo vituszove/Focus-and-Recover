@@ -1,0 +1,215 @@
+:root {
+  --reader-font-size: 18px;
+  --reader-bg: #fbfbf9;
+  --reader-ink: #1b201d;
+  --reader-line: #d7d9d2;
+}
+
+body.theme-sepia {
+  --reader-bg: #f4ecd8;
+  --reader-ink: #3b2f22;
+  --reader-line: #ded0b0;
+}
+
+body.theme-dark {
+  --reader-bg: #16191b;
+  --reader-ink: #e7e9e4;
+  --reader-line: #33383a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--reader-bg);
+  color: var(--reader-ink);
+}
+
+.reader-toolbar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 24px;
+  background: var(--reader-bg);
+  border-bottom: 1px solid var(--reader-line);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.reader-controls button {
+  font-size: 14px;
+  padding: 6px 10px;
+  margin-right: 6px;
+  border: 1px solid var(--reader-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--reader-ink);
+  cursor: pointer;
+}
+
+.reader-controls button:hover {
+  background: var(--reader-line);
+}
+
+.original-link {
+  font-size: 13px;
+  color: var(--reader-ink);
+}
+
+.reader-content {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 40px 24px 100px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--reader-font-size);
+  line-height: 1.65;
+}
+
+.reader-content h1 {
+  font-size: calc(var(--reader-font-size) * 1.6);
+  line-height: 1.25;
+  margin: 0 0 0.6em;
+}
+
+.reader-content p {
+  margin: 0 0 1.2em;
+}
+
+.reader-status,
+.reader-fallback {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  opacity: 0.75;
+}
+
+.summarize-btn {
+  font-size: 14px;
+  padding: 6px 12px;
+  border: 1px solid var(--reader-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--reader-ink);
+  cursor: pointer;
+}
+
+.summarize-btn:hover {
+  background: var(--reader-line);
+}
+
+/* ---------- AI consent panel (Phase 8A) ---------- */
+
+.ai-panel {
+  /* [hidden] lives in the UA stylesheet, which author rules always beat
+     regardless of specificity — so `display` can't be set unconditionally
+     here, or the hidden attribute is silently ignored and this stays a
+     permanent full-screen overlay. */
+  display: none;
+  position: fixed;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.ai-panel:not([hidden]) {
+  display: flex;
+}
+
+.ai-panel-inner {
+  width: 100%;
+  max-width: 460px;
+  background: var(--reader-bg);
+  color: var(--reader-ink);
+  border: 1px solid var(--reader-line);
+  border-radius: 10px;
+  padding: 24px;
+}
+
+.ai-state h2 {
+  font-size: 18px;
+  margin: 0 0 16px;
+}
+
+.ai-disclosure-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.ai-disclosure-facts dt {
+  color: var(--reader-ink);
+  opacity: 0.65;
+}
+
+.ai-disclosure-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ai-preview-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.65;
+  margin: 0 0 6px;
+}
+
+.ai-preview {
+  font-size: 14px;
+  line-height: 1.5;
+  background: rgba(127, 127, 127, 0.1);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 0 0 16px;
+}
+
+.ai-warning {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+
+.ai-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ai-btn-primary,
+.ai-btn-secondary {
+  font-size: 14px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ai-btn-secondary {
+  border: 1px solid var(--reader-line);
+  background: transparent;
+  color: var(--reader-ink);
+}
+
+.ai-btn-primary {
+  border: 1px solid var(--reader-ink);
+  background: var(--reader-ink);
+  color: var(--reader-bg);
+}
+
+.ai-processing-label {
+  font-size: 15px;
+  text-align: center;
+  padding: 20px 0;
+}
+
+#ai-result-text {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 20px;
+}
